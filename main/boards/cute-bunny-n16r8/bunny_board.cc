@@ -65,11 +65,24 @@ private:
         );
     }
 
+    bool IsWifiConnectedForBoard() {
+#if defined(__has_include)
+#  if __has_include("wifi_station.h")
+        auto& board = Board::GetInstance();
+        auto* wifi_board = dynamic_cast<WifiBoard*>(&board);
+        if (wifi_board != nullptr) {
+            return wifi_board->GetWifiStation().IsConnected();
+        }
+#  endif
+#endif
+        return false;
+    }
+
     void InitializeButtons() {
         boot_button_.OnClick([this]() {
             auto& app = Application::GetInstance();
-            if (app.GetDeviceState() == kDeviceStateStarting && !WifiStation::GetInstance().IsConnected()) {
-                ResetWifiConfiguration();
+            if (app.GetDeviceState() == kDeviceStateStarting && !IsWifiConnectedForBoard()) {
+                WifiBoard::ResetWifiConfiguration();
             }
             app.ToggleChatState();
         });
