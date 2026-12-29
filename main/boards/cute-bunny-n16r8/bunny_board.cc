@@ -1,4 +1,5 @@
 #include "wifi_board.h"
+#include "wifi_station.h"
 #include "audio/codecs/no_audio_codec.h"
 #include "display/lcd_display.h"
 #include "application.h"
