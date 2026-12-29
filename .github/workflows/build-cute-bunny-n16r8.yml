@@ -16,6 +16,10 @@ jobs:
         with:
           submodules: recursive
 
+      - name: Clean stale build and managed components
+        run: |
+          rm -rf build managed_components dependencies.lock main/dependencies.lock
+
       - name: Build Cute Bunny N16R8 with scripts/build.py
         run: |
           . /opt/esp/idf/export.sh
