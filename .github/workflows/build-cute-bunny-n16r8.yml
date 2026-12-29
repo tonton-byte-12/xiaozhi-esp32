@@ -28,10 +28,29 @@ jobs:
       - name: Merge binary (flash offset 0x0)
         run: |
           . /opt/esp/idf/export.sh
-          idf.py merge-bin \
-            --output build/xiaozhi-cute-bunny-n16r8-merged.bin \
-            --format raw \
-            --pad-to-size 16MB
+          ls -la build
+          python3 - <<'EOF'
+          import json, os, subprocess, sys
+          args_path = "build/flasher_args.json"
+          if not os.path.exists(args_path):
+              print("Missing build/flasher_args.json", file=sys.stderr)
+              sys.exit(1)
+          with open(args_path) as f:
+              data = json.load(f)
+          flash_files = data.get("flash_files", {})
+          cmd = [
+              sys.executable, "-m", "esptool",
+              "--chip", data.get("extra_esptool_args", {}).get("chip", "esp32s3"),
+              "merge_bin",
+              "-o", "build/xiaozhi-cute-bunny-n16r8-merged.bin",
+              "--flash_mode", data.get("flash_settings", {}).get("flash_mode", "dio"),
+              "--flash_size", "16MB",
+          ]
+          for offset, rel_path in sorted(flash_files.items(), key=lambda x: int(x[0], 16)):
+              cmd.extend([offset, os.path.join("build", rel_path)])
+          print("Running:", " ".join(cmd))
+          subprocess.run(cmd, check=True)
+          EOF
 
       - name: Upload merged .bin
         uses: actions/upload-artifact@v4
