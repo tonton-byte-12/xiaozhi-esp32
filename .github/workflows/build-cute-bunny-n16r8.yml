@@ -1,4 +1,4 @@
-name: Build Cute Bunny N16R8 Firmware
+Name: Build Cute Bunny N16R8 Firmware
 
 on:
   workflow_dispatch:
@@ -29,10 +29,10 @@ jobs:
         run: |
           . /opt/esp/idf/export.sh
           idf.py merge-bin \
-            -o build/xiaozhi-cute-bunny-n16r8-merged.bin \
+            --output build/xiaozhi-cute-bunny-n16r8-merged.bin \
             --format raw \
-            --flash_mode dio \
-            --flash_size 16MB
+            --flash-mode dio \
+            --flash-size 16MB
 
       - name: Upload merged .bin
         uses: actions/upload-artifact@v4
