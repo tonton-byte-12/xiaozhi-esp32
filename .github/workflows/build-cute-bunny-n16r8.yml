@@ -8,6 +8,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    container:
+      image: espressif/idf:latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -16,13 +18,12 @@ jobs:
 
       - name: Build Cute Bunny N16R8 with scripts/build.py
         run: |
-          python3 scripts/build.py cute-bunny-n16r8 || (
-            idf.py set-target esp32s3
-            idf.py -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.bunny.defaults" build
-          )
+          . /opt/esp/idf/export.sh
+          python3 scripts/build.py cute-bunny-n16r8
 
       - name: Merge binary (flash offset 0x0)
         run: |
+          . /opt/esp/idf/export.sh
           idf.py merge-bin \
             -o build/xiaozhi-cute-bunny-n16r8-merged.bin \
             --format raw \
