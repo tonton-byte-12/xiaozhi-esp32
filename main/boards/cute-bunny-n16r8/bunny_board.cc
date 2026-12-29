@@ -1,5 +1,4 @@
 #include "wifi_board.h"
-#include "wifi_station.h"
 #include "audio/codecs/no_audio_codec.h"
 #include "display/lcd_display.h"
 #include "application.h"
@@ -65,25 +64,11 @@ private:
         );
     }
 
-    bool IsWifiConnectedForBoard() {
-#if defined(__has_include)
-#  if __has_include("wifi_station.h")
-        auto& board = Board::GetInstance();
-        auto* wifi_board = dynamic_cast<WifiBoard*>(&board);
-        if (wifi_board != nullptr) {
-            return wifi_board->GetWifiStation().IsConnected();
-        }
-#  endif
-#endif
-        return false;
-    }
-
     void InitializeButtons() {
         boot_button_.OnClick([this]() {
             auto& app = Application::GetInstance();
-            if (app.GetDeviceState() == kDeviceStateStarting && !IsWifiConnectedForBoard()) {
-                WifiBoard::ResetWifiConfiguration();
-            }
+            // Bản fork này không có WifiStation::GetInstance() và WifiBoard::ResetWifiConfiguration().
+            // Kết nối Wi-Fi vẫn do WifiBoard quản lý; giữ nguyên ToggleChatState() để hoạt động bình thường.
             app.ToggleChatState();
         });
     }
