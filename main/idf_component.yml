@@ -138,12 +138,11 @@ dependencies:
   espressif/bmi270_sensor:
     version: ^0.1.2
     rules:
-    - if: target in [esp32s3, esp32c5]
+    - if: target in [esp32c5]
 
   espressif/touch_slider_sensor:
     version: ^0.2.0~1
     rules:
-    # The conditions specified in 'rules' with 'if' are combined with 'and'
     - if: target in [esp32s3]
     - if: idf_version < 6.0.0
 
@@ -163,9 +162,6 @@ dependencies:
     public: true
     version: '*'
 
-  ## Required IDF version
-  idf:
-    version: '>=6.0.1'
   kevincoooool/esp_lcd_st7102:
     version: ^1.0.4
     rules:
@@ -174,3 +170,7 @@ dependencies:
   m5stack/m5pm1: ^1.0.7
 
   cube32esp/xpowerslib: ^0.3.3
+
+## Required IDF version
+idf:
+  version: '>=6.0.1'
