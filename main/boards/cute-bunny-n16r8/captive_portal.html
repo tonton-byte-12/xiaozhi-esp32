@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Cute Bunny N16R8 - Cấu hình</title>
+  <style>
+    :root {
+      --bg: #12131a;
+      --card: #1b1d28;
+      --text: #f3f4f8;
+      --muted: #9aa0b4;
+      --accent: #ff8fab;
+      --accent-2: #72efdd;
+      --border: #2c3042;
+      --ok: #38d399;
+      --err: #ff6b6b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 20px;
+      display: flex;
+      justify-content: center;
+    }
+    .card {
+      width: 100%;
+      max-width: 460px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+    }
+    h1 { margin: 0 0 6px; font-size: 20px; }
+    p { margin: 0 0 16px; color: var(--muted); font-size: 13px; }
+    label { display: block; font-size: 13px; margin: 12px 0 6px; color: var(--muted); }
+    input {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+    }
+    button {
+      margin-top: 18px;
+      width: 100%;
+      padding: 12px;
+      border: 0;
+      border-radius: 10px;
+      background: var(--accent);
+      color: #15151a;
+      font-weight: 700;
+      font-size: 15px;
+      cursor: pointer;
+    }
+    button:disabled { opacity: 0.6; }
+    .status {
+      margin-top: 14px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      display: none;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.03);
+    }
+    .status.ok { display: block; border-color: var(--ok); color: var(--ok); }
+    .status.err { display: block; border-color: var(--err); color: var(--err); }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Cute Bunny N16R8</h1>
+    <p>Lưu cấu hình tại chỗ qua POST JSON (không chuyển trang).</p>
+
+    <form id="cfgForm" action="/api/config" method="post" novalidate>
+      <label for="ssid">Wi-Fi SSID</label>
+      <input id="ssid" name="ssid" type="text" required autocomplete="off" />
+
+      <label for="password">Wi-Fi Password</label>
+      <input id="password" name="password" type="password" autocomplete="off" />
+
+      <label for="ota_url">OTA URL</label>
+      <input id="ota_url" name="ota_url" type="url" placeholder="https://..." />
+
+      <label for="ws_url">WebSocket URL</label>
+      <input id="ws_url" name="ws_url" type="url" placeholder="wss://..." />
+
+      <button id="saveBtn" type="submit">Lưu cấu hình</button>
+    </form>
+
+    <div id="statusBox" class="status" role="status" aria-live="polite"></div>
+  </div>
+
+  <script>
+    const form = document.getElementById('cfgForm');
+    const btn = document.getElementById('saveBtn');
+    const statusBox = document.getElementById('statusBox');
+
+    function showStatus(msg, isOk) {
+      statusBox.textContent = msg;
+      statusBox.className = 'status ' + (isOk ? 'ok' : 'err');
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      btn.disabled = true;
+      showStatus('Đang gửi cấu hình...', true);
+
+      const payload = {
+        ssid: document.getElementById('ssid').value.trim(),
+        password: document.getElementById('password').value,
+        ota_url: document.getElementById('ota_url').value.trim(),
+        ws_url: document.getElementById('ws_url').value.trim(),
+      };
+
+      try {
+        const res = await fetch('/api/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+          redirect: 'manual',
+        });
+
+        if (res.type === 'opaqueredirect' || (res.status >= 300 && res.status < 400)) {
+          showStatus('Server trả redirect (' + res.status + '). Cần sửa handler C++ trả 200 OK JSON.', false);
+          return;
+        }
+
+        if (!res.ok) {
+          const text = await res.text();
+          showStatus('Lưu thất bại (HTTP ' + res.status + '): ' + (text || 'Lỗi không rõ'), false);
+          return;
+        }
+
+        let data = {};
+        try { data = await res.json(); } catch (_) {}
+        if (data.ok === false) {
+          showStatus(data.message || 'Lưu không thành công.', false);
+          return;
+        }
+
+        showStatus('Đã lưu cấu hình thành công. Bạn vẫn đang ở trang này.', true);
+      } catch (err) {
+        showStatus('Lỗi mạng khi gửi POST: ' + err.message, false);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
