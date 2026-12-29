@@ -1,4 +1,4 @@
-Name: Build Cute Bunny N16R8 Firmware
+name: Build Cute Bunny N16R8 Firmware
 
 on:
   workflow_dispatch:
