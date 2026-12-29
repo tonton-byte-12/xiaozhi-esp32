@@ -28,11 +28,11 @@ jobs:
       - name: Merge binary (flash offset 0x0)
         run: |
           . /opt/esp/idf/export.sh
+          idf.py merge-bin --help | head -n 40
           idf.py merge-bin \
             --output build/xiaozhi-cute-bunny-n16r8-merged.bin \
             --format raw \
-            --flash-mode dio \
-            --flash-size 16MB
+            --fill-flash-size 16MB
 
       - name: Upload merged .bin
         uses: actions/upload-artifact@v4
