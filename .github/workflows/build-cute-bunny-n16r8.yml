@@ -1,59 +1,12 @@
-name: Build Cute Bunny N16R8 Firmware
-
-on:
-  workflow_dispatch:
-  push:
-    branches: [ main ]
-
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    container:
-      image: espressif/idf:latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-        with:
-          submodules: recursive
-
-      - name: Clean stale build and managed components
-        run: |
-          rm -rf build managed_components dependencies.lock main/dependencies.lock
-
-      - name: Build Cute Bunny N16R8 with scripts/build.py
-        run: |
-          . /opt/esp/idf/export.sh
-          python3 scripts/build.py cute-bunny-n16r8
-
-      - name: Merge binary (flash offset 0x0)
-        run: |
-          . /opt/esp/idf/export.sh
-          ls -la build
-          python3 - <<'EOF'
-          import json, os, subprocess, sys
-          args_path = "build/flasher_args.json"
-          if not os.path.exists(args_path):
-              print("Missing build/flasher_args.json", file=sys.stderr)
-              sys.exit(1)
-          with open(args_path) as f:
-              data = json.load(f)
-          flash_files = data.get("flash_files", {})
-          cmd = [
-              sys.executable, "-m", "esptool",
-              "--chip", data.get("extra_esptool_args", {}).get("chip", "esp32s3"),
-              "merge_bin",
-              "-o", "build/xiaozhi-cute-bunny-n16r8-merged.bin",
-              "--flash_mode", data.get("flash_settings", {}).get("flash_mode", "dio"),
-              "--flash_size", "16MB",
-          ]
-          for offset, rel_path in sorted(flash_files.items(), key=lambda x: int(x[0], 16)):
-              cmd.extend([offset, os.path.join("build", rel_path)])
-          print("Running:", " ".join(cmd))
-          subprocess.run(cmd, check=True)
-          EOF
-
-      - name: Upload merged .bin
+      - name: Upload firmware binaries (merged + split)
         uses: actions/upload-artifact@v4
         with:
           name: xiaozhi-bunny-n16r8-bin
-          path: build/xiaozhi-cute-bunny-n16r8-merged.bin
+          path: |
+            build/xiaozhi-cute-bunny-n16r8-merged.bin
+            build/bootloader/bootloader.bin
+            build/partition_table/partition-table.bin
+            build/ota_data_initial.bin
+            build/xiaozhi.bin
+            build/generated_assets.bin
+            build/flasher_args.json
