@@ -64,6 +64,18 @@ jobs:
           idf.py --version
           python3 scripts/build.py "$BOARD"
 
+      - name: Pad assets to 4 KB boundary
+        shell: bash
+        run: |
+          python3 - <<'EOF'
+          from pathlib import Path
+          path = Path("build/generated_assets.bin")
+          data = path.read_bytes()
+          pad = -len(data) % 4096
+          path.write_bytes(data + b"\xff" * pad)
+          print(f"Kích thước gốc: {len(data)}, chia 4 dư {len(data) % 4}, đệm thêm {pad} byte")
+          EOF
+
       - name: Verify layout and merge binary
         shell: bash
         run: |
