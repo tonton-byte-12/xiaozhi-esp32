@@ -2,14 +2,25 @@ name: Build Cute Bunny N16R8 Firmware
 
 on:
   workflow_dispatch:
+    inputs:
+      layout:
+        description: "Bảng phân vùng (8m: assets 0x600000, 16m: assets 0x800000)"
+        type: choice
+        options: ["8m", "16m"]
+        default: "8m"
   push:
-    branches: [ main ]
+    branches: [main]
+
+env:
+  BOARD: cute-bunny-n16r8
+  # Sự kiện push không có inputs nên dùng mặc định 8m
+  LAYOUT: ${{ inputs.layout || '8m' }}
 
 jobs:
   build:
     runs-on: ubuntu-latest
     container:
-      image: espressif/idf:latest
+      image: espressif/idf:latest # Nên ghim đúng phiên bản đã build ổn
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -17,82 +28,93 @@ jobs:
           submodules: recursive
 
       - name: Clean stale build and managed components
-        run: |
-          rm -rf build managed_components dependencies.lock main/dependencies.lock
+        run: rm -rf build managed_components dependencies.lock main/dependencies.lock
 
-      - name: Build Cute Bunny N16R8 with scripts/build.py
-        run: |
-          . /opt/esp/idf/export.sh
-          python3 scripts/build.py cute-bunny-n16r8
-
-      - name: Merge binary (flash offset 0x0)
-        run: |
-          . /opt/esp/idf/export.sh
-          ls -la build
-          python3 - <<'EOF'
-          import json, os, subprocess, sys
-          args_path = "build/flasher_args.json"
-          if not os.path.exists(args_path):
-              print("Missing build/flasher_args.json", file=sys.stderr)
-              sys.exit(1)
-          with open(args_path) as f:
-              data = json.load(f)
-          flash_files = data.get("flash_files", {})
-          cmd = [
-              sys.executable, "-m", "esptool",
-              "--chip", data.get("extra_esptool_args", {}).get("chip", "esp32s3"),
-              "merge_bin",
-              "-o", "build/xiaozhi-cute-bunny-n16r8-merged.bin",
-              "--flash_mode", data.get("flash_settings", {}).get("flash_mode", "dio"),
-              "--flash_size", data.get("flash_settings", {}).get("flash_size", "16MB"),
-          ]
-          for offset, rel_path in sorted(flash_files.items(), key=lambda x: int(x[0], 16)):
-              cmd.extend([offset, os.path.join("build", rel_path)])
-          print("Running:", " ".join(cmd))
-          subprocess.run(cmd, check=True)
-          EOF
-
-      - name: Generate manifest and checksums
+      - name: Select partition table
         shell: bash
         run: |
-          set -e
-          cd build
-
-          sha256sum \
-            bootloader/bootloader.bin \
-            partition_table/partition-table.bin \
-            ota_data_initial.bin \
-            xiaozhi.bin \
-            generated_assets.bin \
-            xiaozhi-cute-bunny-n16r8-merged.bin > SHA256SUMS.txt
-
-          md5sum \
-            generated_assets.bin \
-            xiaozhi-cute-bunny-n16r8-merged.bin > MD5SUMS.txt
-
+          . /opt/esp/idf/export.sh
           python3 - <<'EOF'
-          import json, os
-          args_path = "flasher_args.json"
-          data = json.load(open(args_path)) if os.path.exists(args_path) else {}
-          summary = {
-              "chip": "esp32s3",
-              "flash_mode": data.get("flash_settings", {}).get("flash_mode", "dio"),
-              "flash_size": data.get("flash_settings", {}).get("flash_size", "16MB"),
-              "assets_offset": "0x800000",
-              "assets_size_bytes": os.path.getsize("generated_assets.bin"),
-              "merged_size_bytes": os.path.getsize("xiaozhi-cute-bunny-n16r8-merged.bin"),
-              "flash_files": data.get("flash_files", {}),
-          }
-          with open("manifest.json", "w") as f:
-              json.dump(summary, f, indent=2)
+          import json, os, pathlib, sys
+          board, layout = os.environ["BOARD"], os.environ["LAYOUT"]
+          hits = []
+          for path in pathlib.Path("main/boards").rglob("config.json"):
+              cfg = json.loads(path.read_text(encoding="utf-8"))
+              for build in cfg.get("builds", []):
+                  if build.get("name") == board or path.parent.name == board:
+                      hits.append((path, cfg, build))
+          if len(hits) != 1:
+              sys.exit(f"Cần đúng 1 cấu hình cho {board}, tìm thấy {len(hits)}")
+          path, cfg, build = hits[0]
+          opts = [o for o in build.get("sdkconfig_append", [])
+                  if not o.startswith("CONFIG_PARTITION_TABLE_")]
+          opts += [
+              "CONFIG_PARTITION_TABLE_CUSTOM=y",
+              f'CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions/v2/{layout}.csv"',
+          ]
+          build["sdkconfig_append"] = opts
+          path.write_text(json.dumps(cfg, indent=4, ensure_ascii=False), encoding="utf-8")
+          print(path, opts, sep="\n")
           EOF
 
-      - name: Upload firmware binaries (merged + split)
+      - name: Build firmware
+        shell: bash
+        run: |
+          . /opt/esp/idf/export.sh
+          idf.py --version
+          python3 scripts/build.py "$BOARD"
+
+      - name: Verify layout and merge binary
+        shell: bash
+        run: |
+          . /opt/esp/idf/export.sh
+          python3 - <<'EOF'
+          import json, os, subprocess, sys
+          board, layout = os.environ["BOARD"], os.environ["LAYOUT"]
+          with open("build/flasher_args.json") as f:
+              data = json.load(f)
+          files = data["flash_files"]
+          assets = [int(o, 16) for o, p in files.items() if p.endswith("generated_assets.bin")]
+          expected = {"8m": 0x600000, "16m": 0x800000}[layout]
+          if assets != [expected]:
+              sys.exit(f"Sai offset assets: {[hex(a) for a in assets]}, cần {hex(expected)}")
+          settings = data["flash_settings"]
+          cmd = [sys.executable, "-m", "esptool", "--chip", data["extra_esptool_args"]["chip"],
+                 "merge_bin", "-o", f"build/xiaozhi-{board}-merged.bin",
+                 "--flash_mode", settings["flash_mode"],
+                 "--flash_freq", settings["flash_freq"],
+                 "--flash_size", settings["flash_size"]]
+          for offset, rel in sorted(files.items(), key=lambda x: int(x[0], 16)):
+              cmd += [offset, os.path.join("build", rel)]
+          subprocess.run(cmd, check=True)
+          manifest = {
+              "layout": layout,
+              "assets_offset": hex(expected),
+              "assets_size_bytes": os.path.getsize("build/generated_assets.bin"),
+              "merged_size_bytes": os.path.getsize(f"build/xiaozhi-{board}-merged.bin"),
+              **data,
+          }
+          with open("build/manifest.json", "w") as f:
+              json.dump(manifest, f, indent=2)
+          EOF
+
+      - name: Generate checksums
+        shell: bash
+        working-directory: build
+        run: |
+          files=(bootloader/bootloader.bin partition_table/partition-table.bin
+                 ota_data_initial.bin xiaozhi.bin generated_assets.bin
+                 "xiaozhi-$BOARD-merged.bin")
+          sha256sum "${files[@]}" > SHA256SUMS.txt
+          md5sum "${files[@]}" > MD5SUMS.txt
+
+      - name: Upload firmware binaries
         uses: actions/upload-artifact@v4
         with:
-          name: xiaozhi-bunny-n16r8-bin
+          name: xiaozhi-bunny-n16r8-${{ env.LAYOUT }}
+          if-no-files-found: error
           path: |
-            build/xiaozhi-cute-bunny-n16r8-merged.bin
+            build/xiaozhi-${{ env.BOARD }}-merged.bin
             build/bootloader/bootloader.bin
             build/partition_table/partition-table.bin
             build/ota_data_initial.bin
