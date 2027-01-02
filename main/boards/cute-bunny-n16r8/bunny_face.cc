@@ -1,94 +1,200 @@
 #include "bunny_face.h"
-#include <string.h>
+#include <cstring>
+#include <cstdio>
 
-void BunnyFaceOverlay::Init(lv_obj_t* parent) {
-    if (parent == nullptr || container_ != nullptr) {
-        return;
-    }
+namespace {
 
-    container_ = lv_obj_create(parent);
-    lv_obj_set_size(container_, 240, 170);
-    lv_obj_align(container_, LV_ALIGN_TOP_MID, 0, 20);
-    lv_obj_set_style_bg_opa(container_, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_border_width(container_, 0, 0);
-    lv_obj_clear_flag(container_, LV_OBJ_FLAG_SCROLLABLE);
+lv_obj_t* s_root = nullptr;
+lv_obj_t* s_clock_label = nullptr;
+lv_obj_t* s_battery_label = nullptr;
+lv_obj_t* s_eye_left = nullptr;
+lv_obj_t* s_eye_right = nullptr;
+lv_obj_t* s_cheek_left = nullptr;
+lv_obj_t* s_cheek_right = nullptr;
+lv_obj_t* s_mouth_left = nullptr;
+lv_obj_t* s_mouth_right = nullptr;
+lv_obj_t* s_badge_label = nullptr;
+lv_timer_t* s_anim_timer = nullptr;
 
-    // Tai thỏ trái / phải
-    ear_left_ = lv_obj_create(container_);
-    lv_obj_set_size(ear_left_, 34, 70);
-    lv_obj_set_pos(ear_left_, 58, 0);
-    lv_obj_set_style_radius(ear_left_, 17, 0);
-    lv_obj_set_style_bg_color(ear_left_, lv_color_hex(0xFFE5EC), 0);
+bunny_face_emotion_t s_emotion = BUNNY_FACE_IDLE;
+uint32_t s_frame = 0;
 
-    ear_right_ = lv_obj_create(container_);
-    lv_obj_set_size(ear_right_, 34, 70);
-    lv_obj_set_pos(ear_right_, 148, 0);
-    lv_obj_set_style_radius(ear_right_, 17, 0);
-    lv_obj_set_style_bg_color(ear_right_, lv_color_hex(0xFFE5EC), 0);
-
-    // Mắt trái / phải
-    eye_left_ = lv_obj_create(container_);
-    lv_obj_set_size(eye_left_, 22, 22);
-    lv_obj_set_pos(eye_left_, 72, 86);
-    lv_obj_set_style_radius(eye_left_, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_color(eye_left_, lv_color_hex(0x2B2D42), 0);
-
-    eye_right_ = lv_obj_create(container_);
-    lv_obj_set_size(eye_right_, 22, 22);
-    lv_obj_set_pos(eye_right_, 146, 86);
-    lv_obj_set_style_radius(eye_right_, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_color(eye_right_, lv_color_hex(0x2B2D42), 0);
-
-    // Miệng thỏ
-    mouth_ = lv_obj_create(container_);
-    lv_obj_set_size(mouth_, 28, 10);
-    lv_obj_set_pos(mouth_, 106, 118);
-    lv_obj_set_style_radius(mouth_, 6, 0);
-    lv_obj_set_style_bg_color(mouth_, lv_color_hex(0xFF8FAB), 0);
-
-    // Nhãn trạng thái nhỏ
-    status_label_ = lv_label_create(container_);
-    lv_label_set_text(status_label_, "BUNNY READY");
-    lv_obj_align(status_label_, LV_ALIGN_BOTTOM_MID, 0, -4);
-    lv_obj_set_style_text_color(status_label_, lv_color_hex(0xFF8FAB), 0);
+void style_rect_pill(lv_obj_t* obj, lv_color_t color, int radius) {
+    lv_obj_set_style_bg_color(obj, color, 0);
+    lv_obj_set_style_bg_opa(obj, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(obj, 0, 0);
+    lv_obj_set_style_radius(obj, radius, 0);
 }
 
-void BunnyFaceOverlay::SetEmotion(BunnyEmotion emotion) {
-    if (container_ == nullptr) {
-        return;
-    }
+void apply_emotion_layout(bunny_face_emotion_t emotion, bool blink_now) {
+    if (!s_root) return;
+
+    // Màu nền kem ấm giống mẫu companion
+    lv_obj_set_style_bg_color(s_root, lv_color_hex(0xF6F1E7), 0);
+
+    int eye_w = 22;
+    int eye_h = blink_now ? 4 : 28;
+    int eye_y = 96;
+    lv_color_t eye_color = lv_color_hex(0x2B211E);
+
+    const char* badge = "";
+    lv_color_t badge_color = lv_color_hex(0x8C6D62);
+
     switch (emotion) {
-        case BunnyEmotion::kListening:
-            lv_obj_set_height(eye_left_, 28);
-            lv_obj_set_height(eye_right_, 28);
-            lv_obj_set_style_bg_color(mouth_, lv_color_hex(0x72EFDD), 0);
+        case BUNNY_FACE_LISTENING:
+            eye_w = 24;
+            eye_h = blink_now ? 4 : 30;
+            badge = "LISTENING";
+            badge_color = lv_color_hex(0x2E7D32);
             break;
-        case BunnyEmotion::kThinking:
-            lv_obj_set_height(eye_left_, 10);
-            lv_obj_set_height(eye_right_, 22);
-            lv_obj_set_style_bg_color(mouth_, lv_color_hex(0xFFD166), 0);
+        case BUNNY_FACE_SPEAKING:
+            eye_h = (s_frame % 4 < 2) ? 26 : 10;
+            badge = "SPEAKING";
+            badge_color = lv_color_hex(0xD84315);
             break;
-        case BunnyEmotion::kHappy:
-            lv_obj_set_height(eye_left_, 8);
-            lv_obj_set_height(eye_right_, 8);
-            lv_obj_set_style_bg_color(mouth_, lv_color_hex(0xFF5D8F), 0);
+        case BUNNY_FACE_HAPPY:
+            eye_h = 8;
+            eye_y = 104;
+            badge = "HAPPY";
+            badge_color = lv_color_hex(0xE65100);
             break;
-        case BunnyEmotion::kSleep:
-            lv_obj_set_height(eye_left_, 4);
-            lv_obj_set_height(eye_right_, 4);
-            lv_obj_set_style_bg_color(mouth_, lv_color_hex(0x8D99AE), 0);
+        case BUNNY_FACE_THINKING:
+            eye_y = 88;
+            badge = "THINKING";
+            badge_color = lv_color_hex(0x5D4037);
             break;
-        case BunnyEmotion::kIdle:
+        case BUNNY_FACE_SLEEPY:
+            eye_h = 4;
+            eye_y = 110;
+            badge = "SLEEPY";
+            badge_color = lv_color_hex(0x78909C);
+            break;
+        case BUNNY_FACE_IDLE:
         default:
-            lv_obj_set_height(eye_left_, 22);
-            lv_obj_set_height(eye_right_, 22);
-            lv_obj_set_style_bg_color(mouth_, lv_color_hex(0xFF8FAB), 0);
+            badge = "BUNNY";
             break;
+    }
+
+    lv_obj_set_size(s_eye_left, eye_w, eye_h);
+    lv_obj_set_size(s_eye_right, eye_w, eye_h);
+    lv_obj_set_pos(s_eye_left, 64, eye_y);
+    lv_obj_set_pos(s_eye_right, 154, eye_y);
+    style_rect_pill(s_eye_left, eye_color, LV_RADIUS_CIRCLE);
+    style_rect_pill(s_eye_right, eye_color, LV_RADIUS_CIRCLE);
+
+    // Má hồng đặc trưng
+    lv_obj_set_size(s_cheek_left, 30, 14);
+    lv_obj_set_size(s_cheek_right, 30, 14);
+    lv_obj_set_pos(s_cheek_left, 36, 134);
+    lv_obj_set_pos(s_cheek_right, 174, 134);
+    style_rect_pill(s_cheek_left, lv_color_hex(0xF3A6A0), LV_RADIUS_CIRCLE);
+    style_rect_pill(s_cheek_right, lv_color_hex(0xF3A6A0), LV_RADIUS_CIRCLE);
+
+    // Miệng "w" đơn giản bằng 2 nét cong/bo tròn
+    int mouth_y = (emotion == BUNNY_FACE_SPEAKING && (s_frame % 2 == 1)) ? 148 : 140;
+    lv_obj_set_size(s_mouth_left, 20, 10);
+    lv_obj_set_size(s_mouth_right, 20, 10);
+    lv_obj_set_pos(s_mouth_left, 100, mouth_y);
+    lv_obj_set_pos(s_mouth_right, 120, mouth_y);
+    style_rect_pill(s_mouth_left, eye_color, 6);
+    style_rect_pill(s_mouth_right, eye_color, 6);
+
+    if (s_badge_label) {
+        lv_label_set_text(s_badge_label, badge);
+        lv_obj_set_style_text_color(s_badge_label, badge_color, 0);
     }
 }
 
-void BunnyFaceOverlay::SetStatus(const char* text) {
-    if (status_label_ != nullptr && text != nullptr) {
-        lv_label_set_text(status_label_, text);
+void anim_timer_cb(lv_timer_t* timer) {
+    (void)timer;
+    bunny_face_tick_anim();
+}
+
+}  // namespace
+
+void bunny_face_init(lv_obj_t* parent) {
+    lv_obj_t* target = parent ? parent : lv_scr_act();
+    if (!target) return;
+
+    s_root = lv_obj_create(target);
+    lv_obj_set_size(s_root, 240, 240);
+    lv_obj_set_pos(s_root, 0, 0);
+    lv_obj_clear_flag(s_root, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_border_width(s_root, 0, 0);
+    lv_obj_set_style_radius(s_root, 0, 0);
+    lv_obj_set_style_bg_color(s_root, lv_color_hex(0xF6F1E7), 0);
+    lv_obj_set_style_bg_opa(s_root, LV_OPA_COVER, 0);
+
+    // Thanh giờ + pin phía trên giống mẫu[span_2](start_span)[span_2](end_span)
+    s_clock_label = lv_label_create(s_root);
+    lv_label_set_text(s_clock_label, "17:52");
+    lv_obj_set_pos(s_clock_label, 14, 10);
+    lv_obj_set_style_text_color(s_clock_label, lv_color_hex(0x3E322F), 0);
+
+    s_battery_label = lv_label_create(s_root);
+    lv_label_set_text(s_battery_label, "USB");
+    lv_obj_set_pos(s_battery_label, 194, 10);
+    lv_obj_set_style_text_color(s_battery_label, lv_color_hex(0x3E322F), 0);
+
+    s_eye_left = lv_obj_create(s_root);
+    s_eye_right = lv_obj_create(s_root);
+    s_cheek_left = lv_obj_create(s_root);
+    s_cheek_right = lv_obj_create(s_root);
+    s_mouth_left = lv_obj_create(s_root);
+    s_mouth_right = lv_obj_create(s_root);
+
+    s_badge_label = lv_label_create(s_root);
+    lv_obj_align(s_badge_label, LV_ALIGN_BOTTOM_MID, 0, -14);
+
+    apply_emotion_layout(BUNNY_FACE_IDLE, false);
+
+    if (!s_anim_timer) {
+        s_anim_timer = lv_timer_create(anim_timer_cb, 220, nullptr);
     }
+}
+
+void bunny_face_set_emotion(bunny_face_emotion_t emotion) {
+    s_emotion = emotion;
+    apply_emotion_layout(s_emotion, false);
+}
+
+void bunny_face_set_emotion_str(const char* emotion) {
+    if (!emotion) return;
+    if (strcmp(emotion, "listening") == 0) {
+        bunny_face_set_emotion(BUNNY_FACE_LISTENING);
+    } else if (strcmp(emotion, "speaking") == 0) {
+        bunny_face_set_emotion(BUNNY_FACE_SPEAKING);
+    } else if (strcmp(emotion, "happy") == 0) {
+        bunny_face_set_emotion(BUNNY_FACE_HAPPY);
+    } else if (strcmp(emotion, "thinking") == 0) {
+        bunny_face_set_emotion(BUNNY_FACE_THINKING);
+    } else if (strcmp(emotion, "sleepy") == 0) {
+        bunny_face_set_emotion(BUNNY_FACE_SLEEPY);
+    } else {
+        bunny_face_set_emotion(BUNNY_FACE_IDLE);
+    }
+}
+
+void bunny_face_set_status(const char* clock_text, int battery_percent, bool charging) {
+    if (s_clock_label && clock_text && clock_text[0] != '\0') {
+        lv_label_set_text(s_clock_label, clock_text);
+    }
+    if (s_battery_label) {
+        char buf[16];
+        if (charging) {
+            snprintf(buf, sizeof(buf), "CHG %d%%", battery_percent);
+        } else if (battery_percent >= 0) {
+            snprintf(buf, sizeof(buf), "%d%%", battery_percent);
+        } else {
+            snprintf(buf, sizeof(buf), "USB");
+        }
+        lv_label_set_text(s_battery_label, buf);
+    }
+}
+
+void bunny_face_tick_anim(void) {
+    s_frame++;
+    bool blink = (s_emotion == BUNNY_FACE_IDLE || s_emotion == BUNNY_FACE_LISTENING) &&
+                 ((s_frame % 18) == 0);
+    apply_emotion_layout(s_emotion, blink);
 }
