@@ -1,156 +1,118 @@
 <!doctype html>
 <html lang="vi">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Cute Bunny N16R8 - Cấu hình</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Cute Bunny N16R8 Portal</title>
   <style>
-    :root {
-      --bg: #12131a;
-      --card: #1b1d28;
-      --text: #f3f4f8;
-      --muted: #9aa0b4;
-      --accent: #ff8fab;
-      --accent-2: #72efdd;
-      --border: #2c3042;
-      --ok: #38d399;
-      --err: #ff6b6b;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      padding: 20px;
-      display: flex;
-      justify-content: center;
-    }
-    .card {
-      width: 100%;
-      max-width: 460px;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 20px;
-    }
-    h1 { margin: 0 0 6px; font-size: 20px; }
-    p { margin: 0 0 16px; color: var(--muted); font-size: 13px; }
-    label { display: block; font-size: 13px; margin: 12px 0 6px; color: var(--muted); }
-    input {
-      width: 100%;
-      padding: 11px 12px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: var(--bg);
-      color: var(--text);
-      font-size: 14px;
-    }
-    button {
-      margin-top: 18px;
-      width: 100%;
-      padding: 12px;
-      border: 0;
-      border-radius: 10px;
-      background: var(--accent);
-      color: #15151a;
-      font-weight: 700;
-      font-size: 15px;
-      cursor: pointer;
-    }
-    button:disabled { opacity: 0.6; }
-    .status {
-      margin-top: 14px;
-      padding: 10px 12px;
-      border-radius: 10px;
-      font-size: 13px;
-      display: none;
-      border: 1px solid var(--border);
-      background: rgba(255, 255, 255, 0.03);
-    }
-    .status.ok { display: block; border-color: var(--ok); color: var(--ok); }
-    .status.err { display: block; border-color: var(--err); color: var(--err); }
+    body { font-family: system-ui, sans-serif; margin: 16px; background: #11161d; color: #eef2f7; }
+    .card { background: #1b2330; border: 1px solid #2d3a4f; border-radius: 10px; padding: 14px; margin-bottom: 14px; }
+    h3 { margin: 0 0 10px; font-size: 16px; }
+    label { display: block; font-size: 13px; margin: 8px 0 4px; color: #b8c6d8; }
+    input { width: 100%; box-sizing: border-box; padding: 9px; border-radius: 6px; border: 1px solid #394961; background: #10161e; color: #fff; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    button { padding: 9px 12px; border-radius: 6px; border: 0; background: #3b82f6; color: #fff; font-weight: 600; cursor: pointer; }
+    button.sec { background: #334155; }
+    #chatLog { height: 220px; overflow: auto; background: #0e131a; border: 1px solid #2d3a4f; border-radius: 6px; padding: 8px; font-size: 13px; }
+    .msg { margin: 4px 0; }
   </style>
 </head>
 <body>
-  <div class="card">
-    <h1>Cute Bunny N16R8</h1>
-    <p>Lưu cấu hình tại chỗ qua POST JSON (không chuyển trang).</p>
+  <section class="card">
+    <h3>Xiaozhi OTA &amp; WebSocket</h3>
+    <label>OTA URL <input id="otaUrl" placeholder="https://.../ota"></label>
+    <label>WS URL <input id="wsUrl" placeholder="wss://.../ws"></label>
+    <label>Token <input id="wsToken" type="password" placeholder="Nhập token mới nếu đổi"></label>
+    <label><input id="autoListen" type="checkbox" style="width:auto;margin-right:6px;"> Auto đánh thức / nghe</label>
+    <div class="row">
+      <button onclick="saveConfig()">Lưu cấu hình</button>
+      <button class="sec" onclick="checkOta()">Kiểm tra OTA</button>
+    </div>
+  </section>
 
-    <form id="cfgForm" action="/api/config" method="post" novalidate>
-      <label for="ssid">Wi-Fi SSID</label>
-      <input id="ssid" name="ssid" type="text" required autocomplete="off" />
+  <section class="card">
+    <h3>Điều khiển nhanh</h3>
+    <div class="row">
+      <button onclick="sendCmd('listen_start')">Bắt đầu nghe</button>
+      <button class="sec" onclick="sendCmd('abort')">Ngắt</button>
+      <button class="sec" onclick="sendCmd('emotion', 'happy')">Mặt Bunny</button>
+      <button class="sec" onclick="sendCmd('reboot')">Khởi động lại</button>
+    </div>
+  </section>
 
-      <label for="password">Wi-Fi Password</label>
-      <input id="password" name="password" type="password" autocomplete="off" />
-
-      <label for="ota_url">OTA URL</label>
-      <input id="ota_url" name="ota_url" type="url" placeholder="https://..." />
-
-      <label for="ws_url">WebSocket URL</label>
-      <input id="ws_url" name="ws_url" type="url" placeholder="wss://..." />
-
-      <button id="saveBtn" type="submit">Lưu cấu hình</button>
-    </form>
-
-    <div id="statusBox" class="status" role="status" aria-live="polite"></div>
-  </div>
+  <section class="card">
+    <h3>Chat trực tiếp</h3>
+    <div id="chatLog"></div>
+    <div class="row">
+      <input id="chatInput" placeholder="Nhập tin nhắn gửi Xiaozhi..." style="flex:1;min-width:180px;">
+      <button onclick="sendChat()">Gửi</button>
+    </div>
+  </section>
 
   <script>
-    const form = document.getElementById('cfgForm');
-    const btn = document.getElementById('saveBtn');
-    const statusBox = document.getElementById('statusBox');
-
-    function showStatus(msg, isOk) {
-      statusBox.textContent = msg;
-      statusBox.className = 'status ' + (isOk ? 'ok' : 'err');
+    function appendLog(line) {
+      const div = document.createElement('div');
+      div.className = 'msg';
+      div.textContent = line;
+      chatLog.appendChild(div);
+      chatLog.scrollTop = chatLog.scrollHeight;
     }
 
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      btn.disabled = true;
-      showStatus('Đang gửi cấu hình...', true);
+    async function loadConfig() {
+      const r = await fetch('/api/config');
+      const d = await r.json();
+      otaUrl.value = d.ota_url || '';
+      wsUrl.value = d.ws_url || '';
+      autoListen.checked = Boolean(d.auto_listen);
+      appendLog('Config loaded (has_token=' + Boolean(d.has_token) + ')');
+    }
 
+    async function saveConfig() {
       const payload = {
-        ssid: document.getElementById('ssid').value.trim(),
-        password: document.getElementById('password').value,
-        ota_url: document.getElementById('ota_url').value.trim(),
-        ws_url: document.getElementById('ws_url').value.trim(),
+        ota_url: otaUrl.value.trim(),
+        ws_url: wsUrl.value.trim(),
+        auto_listen: autoListen.checked
       };
+      if (wsToken.value.trim()) payload.token = wsToken.value.trim();
+      const r = await fetch('/api/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      appendLog('Save config: ' + await r.text());
+      await sendCmd('auto_listen_set', autoListen.checked ? '1' : '0');
+      wsToken.value = '';
+    }
 
-      try {
-        const res = await fetch('/api/config', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-          redirect: 'manual',
-        });
+    async function checkOta() {
+      const r = await fetch('/api/ota/check', { method: 'POST' });
+      appendLog('OTA: ' + await r.text());
+    }
 
-        if (res.type === 'opaqueredirect' || (res.status >= 300 && res.status < 400)) {
-          showStatus('Server trả redirect (' + res.status + '). Cần sửa handler C++ trả 200 OK JSON.', false);
-          return;
-        }
+    async function sendCmd(cmd, value = '') {
+      const r = await fetch('/api/control', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cmd, value })
+      });
+      appendLog('CMD ' + cmd + ': ' + await r.text());
+    }
 
-        if (!res.ok) {
-          const text = await res.text();
-          showStatus('Lưu thất bại (HTTP ' + res.status + '): ' + (text || 'Lỗi không rõ'), false);
-          return;
-        }
+    async function sendChat() {
+      const text = chatInput.value.trim();
+      if (!text) return;
+      appendLog('Bạn: ' + text);
+      chatInput.value = '';
+      const r = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text })
+      });
+      const data = await r.json();
+      appendLog('Xiaozhi: ' + (data.reply || JSON.stringify(data)));
+    }
 
-        let data = {};
-        try { data = await res.json(); } catch (_) {}
-        if (data.ok === false) {
-          showStatus(data.message || 'Lưu không thành công.', false);
-          return;
-        }
-
-        showStatus('Đã lưu cấu hình thành công. Bạn vẫn đang ở trang này.', true);
-      } catch (err) {
-        showStatus('Lỗi mạng khi gửi POST: ' + err.message, false);
-      } finally {
-        btn.disabled = false;
-      }
-    });
+    loadConfig();
   </script>
 </body>
 </html>
