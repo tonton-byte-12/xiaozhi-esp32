@@ -1,27 +1,27 @@
 #pragma once
+
 #include <lvgl.h>
-#include <stdint.h>
+#include <cstdint>
 
-enum class BunnyEmotion : uint8_t {
-    kIdle,
-    kListening,
-    kThinking,
-    kHappy,
-    kSleep,
-};
+#ifdef __cplusplus
+extern "C" {
+#endif
 
-class BunnyFaceOverlay {
-public:
-    void Init(lv_obj_t* parent);
-    void SetEmotion(BunnyEmotion emotion);
-    void SetStatus(const char* text);
+typedef enum {
+    BUNNY_FACE_IDLE = 0,
+    BUNNY_FACE_LISTENING,
+    BUNNY_FACE_SPEAKING,
+    BUNNY_FACE_HAPPY,
+    BUNNY_FACE_THINKING,
+    BUNNY_FACE_SLEEPY
+} bunny_face_emotion_t;
 
-private:
-    lv_obj_t* container_ = nullptr;
-    lv_obj_t* ear_left_ = nullptr;
-    lv_obj_t* ear_right_ = nullptr;
-    lv_obj_t* eye_left_ = nullptr;
-    lv_obj_t* eye_right_ = nullptr;
-    lv_obj_t* mouth_ = nullptr;
-    lv_obj_t* status_label_ = nullptr;
-};
+void bunny_face_init(lv_obj_t* parent);
+void bunny_face_set_emotion(bunny_face_emotion_t emotion);
+void bunny_face_set_emotion_str(const char* emotion);
+void bunny_face_set_status(const char* clock_text, int battery_percent, bool charging);
+void bunny_face_tick_anim(void);
+
+#ifdef __cplusplus
+}
+#endif
