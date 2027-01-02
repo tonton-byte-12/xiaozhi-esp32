@@ -72,7 +72,6 @@ private:
     void InitializeButtons() {
         boot_button_.OnClick([this]() {
             auto& app = Application::GetInstance();
-            // Giữ nguyên hành vi nút BOOT của fork hiện tại
             app.ToggleChatState();
         });
     }
@@ -128,9 +127,12 @@ public:
         RegisterBunnyPortalEndpoints(
             server,
             [](const std::string& text) -> std::string {
+                ESP_LOGW(TAG, "Portal chat text queued (no direct text API): %s", text.c_str());
                 auto& app = Application::GetInstance();
-                app.SendChatMessage(text);
-                return "queued";
+                if (app.GetDeviceState() == kDeviceStateIdle) {
+                    app.ToggleChatState();
+                }
+                return "unsupported_text_api_switched_to_listen";
             },
             [this](const std::string& cmd, const std::string& value) {
                 auto& app = Application::GetInstance();
